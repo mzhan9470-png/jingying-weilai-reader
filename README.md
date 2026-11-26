@@ -1,13 +1,7 @@
-# 经营未来 · 密码阅读
+# 一隅书房
 
-GitHub Pages-ready static reader. The published site requires a shared reading password; visitors do not need a GitHub or ChatGPT account.
+GitHub Pages 静态加密书库。使用个人邀请码解锁；正文、目录及图片均以 AES-256-GCM 加密保存。
 
-The repository contains an unlock page and encrypted text/images. No plaintext book or plaintext password is included.
+邀请码通过 PBKDF2-SHA256 派生解锁密钥，源码不保存明文邀请码或书库主密钥。未接入第三方字体、脚本或阅读统计服务。阅读进度只保存在当前设备的浏览器中。
 
-## Publish
-
-In repository Settings > Pages, select **Deploy from a branch**, **main**, **/(root)**. Keep `.nojekyll` in the repository root.
-
-## Reader
-
-Chapter navigation, adjustable type size, responsive layout, and images decrypted on demand are retained. Password rotation requires regenerating all encrypted content.
+没有在线管理后台、集中访问记录或可靠的即时读者封禁。邀请码只用于解锁，无法证明读者身份；邀请码转发后他人也可使用。已经打开的内容、保存的密钥和 Git 历史中的旧文件均无法远程收回。GitHub Pages 的可访问性取决于使用者的实际网络。
