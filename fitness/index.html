@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef3ee">
+  <meta name="description" content="按大学体测评分档位计算肺活量、坐位体前屈及总分，并反查达到60分所需的成绩。">
+  <title>大学体测计算器</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #152b25;
+      --muted: #50645a;
+      --green: #166450;
+      --surface: #fff;
+      --line: #d8e3d9;
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #eef3ee;
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100% - 32px, 780px); margin: 0 auto; padding: 40px 0 32px; }
+    h1, h2, p, dl { margin: 0; }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.65rem); letter-spacing: -.035em; line-height: 1.15; }
+    header p { color: var(--muted); margin-top: 10px; line-height: 1.6; }
+    .hero {
+      margin: 22px 0 16px; padding: 22px; border-radius: 22px;
+      background: linear-gradient(125deg, #123f33, #174c3c 62%, #216450);
+      color: #ecf8ef; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 14px 24px;
+    }
+    .score { display: block; margin-top: 2px; font-size: clamp(2.5rem, 10vw, 4rem);
+      font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.06em; line-height: 1.1; }
+    .score small { font-size: 1rem; margin-left: 8px; font-weight: 550; letter-spacing: 0; }
+    .status { font-weight: 650; line-height: 1.55; }
+    .hero-label { color: #d7efe0; font-size: .92rem; }
+    .formula { flex-basis: 100%; color: #d7efe0; font-size: .88rem; line-height: 1.65;
+      padding-top: 12px; border-top: 1px solid #ffffff40; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-top: 14px; }
+    h2 { font-size: 1.12rem; }
+    .group { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
+    label { font-weight: 650; }
+    input, button, select { font: inherit; }
+    select, input {
+      color: var(--ink); min-height: 48px; background: #f9fbf9; border: 1px solid #aabfb1;
+      border-radius: 10px; padding: 9px 12px;
+    }
+    select { max-width: 100%; padding-right: 24px; }
+    input { width: 100%; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+    input[aria-invalid="true"] { border-color: #a51c30; }
+    button {
+      min-height: 44px; background: #eef5ef; color: #155442; border: 1px solid #b8cdbf;
+      border-radius: 9px; padding: 5px 12px; font-weight: 650; cursor: pointer;
+    }
+    button[aria-pressed="true"] { color: #fff; background: var(--green); border-color: var(--green); }
+    :focus-visible { outline: 3px solid #26765f; outline-offset: 3px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .field { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .field label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
+    .weight { font-size: .87rem; font-weight: 650; color: var(--muted); }
+    .input-wrap { position: relative; }
+    .input-wrap input { padding-right: 62px; appearance: textfield; }
+    input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; }
+    .unit { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .points, .choices-label, .note, footer { font-size: .9rem; line-height: 1.65; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .target-hint { margin-top: 5px; }
+    .targets { margin-top: 12px; }
+    .targets > div { min-width: 0; background: #eff6ef; padding: 13px; border-radius: 12px; }
+    dt { font-size: .9rem; color: #3b584c; }
+    dd { margin: 4px 0 0; font-size: 1.04rem; font-weight: 700; line-height: 1.55; }
+    footer { padding: 8px 2px 0; }
+    footer p { margin-top: 6px; }
+    a { color: #145947; text-underline-offset: 3px; }
+    @media (max-width: 540px) {
+      main { padding-top: 24px; }
+      .grid { grid-template-columns: 1fr; gap: 0; }
+      .targets { gap: 8px; }
+      .group { align-items: stretch; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>大学体测计算器</h1>
+    <p>肺活量、坐位体前屈计分与及格反算</p>
+  </header>
+
+  <section class="hero" aria-label="总分" aria-live="polite" aria-atomic="true">
+    <div><span class="hero-label">当前预估总分</span>
+      <strong class="score"><span id="total">—</span><small>分</small></strong>
+    </div>
+    <p class="status" id="status">及格线 60 分</p>
+    <p class="formula" id="formula">总分 = 41 + 肺活量得分 × 15% + 坐位体前屈得分 × 10%</p>
+  </section>
+
+  <div class="panel group">
+    <label for="group">评分组别</label>
+    <select id="group" aria-describedby="group-note">
+      <option value="men12">男生 · 大一 / 大二</option>
+      <option value="men34">男生 · 大三 / 大四</option>
+      <option value="women12">女生 · 大一 / 大二</option>
+      <option value="women34">女生 · 大三 / 大四</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="panel field">
+      <label for="lung">肺活量 <span class="weight">权重 15%</span></label>
+      <div class="input-wrap">
+        <input id="lung" type="number" min="0" step="any" inputmode="numeric" value="3747" aria-describedby="lung-points">
+        <span class="unit" aria-hidden="true">mL</span>
+      </div>
+      <p class="points" id="lung-points"></p>
+    </section>
+    <section class="panel field">
+      <label for="reach">坐位体前屈 <span class="weight">权重 10%</span></label>
+      <div class="input-wrap">
+        <input id="reach" type="number" step="any" inputmode="decimal" value="12.9" aria-describedby="reach-points">
+        <span class="unit" aria-hidden="true">cm</span>
+      </div>
+      <p class="points" id="reach-points"></p>
+      <div class="actions" aria-label="坐位体前屈快速比较">
+        <span class="choices-label">快速试算</span>
+        <button type="button" data-reach="12.9" aria-pressed="true">12.9 cm</button>
+        <button type="button" data-reach="6.3" aria-pressed="false">6.3 cm</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="target-title">
+    <h2 id="target-title">达到 60 分，另一项至少要多少？</h2>
+    <p class="note target-hint">任填一项即可反查，已填的另一项也可以留空。</p>
+    <dl class="grid targets" aria-live="polite" aria-atomic="true">
+      <div><dt>固定肺活量，反查坐位体前屈</dt><dd id="reach-target">—</dd></div>
+      <div><dt>固定坐位体前屈，反查肺活量</dt><dd id="lung-target">—</dd></div>
+    </dl>
+  </section>
+
+  <footer>
+    <p id="group-note">默认演示组为男生大一 / 大二，请按你的实际组别切换。</p>
+    <p>两项均按达到的最高档计分。低于表中最低档时按 0 分估算，其他项目的加权分固定为 41。</p>
+    <p>评分依据 <a href="https://www2.scut.edu.cn/_upload/article/files/ec/fe/446734564a3fb1ea3bc6edb4aae5/d39f68c5-788b-4fc9-b504-8c57412abb99.pdf">《国家学生体质健康标准（2014 年修订）》大学组评分表</a></p>
+  </footer>
+  <noscript>请开启 JavaScript 以计算分数。</noscript>
+</main>
+<script>
+  // The thresholds in each column follow the score order in the national table.
+  const scores = [100, 95, 90, 85, 80, 78, 76, 74, 72, 70, 68, 66, 64, 62, 60, 50, 40, 30, 20, 10];
+  const groups = {
+    men12: {
+      lung: [5040, 4920, 4800, 4550, 4300, 4180, 4060, 3940, 3820, 3700, 3580, 3460, 3340, 3220, 3100, 2940, 2780, 2620, 2460, 2300],
+      reach: [24.9, 23.1, 21.3, 19.5, 17.7, 16.3, 14.9, 13.5, 12.1, 10.7, 9.3, 7.9, 6.5, 5.1, 3.7, 2.7, 1.7, 0.7, -0.3, -1.3]
+    },
+    men34: {
+      lung: [5140, 5020, 4900, 4650, 4400, 4280, 4160, 4040, 3920, 3800, 3680, 3560, 3440, 3320, 3200, 3030, 2860, 2690, 2520, 2350],
+      reach: [25.1, 23.3, 21.5, 19.9, 18.2, 16.8, 15.4, 14.0, 12.6, 11.2, 9.8, 8.4, 7.0, 5.6, 4.2, 3.2, 2.2, 1.2, 0.2, -0.8]
+    },
+    women12: {
+      lung: [3400, 3350, 3300, 3150, 3000, 2900, 2800, 2700, 2600, 2500, 2400, 2300, 2200, 2100, 2000, 1960, 1920, 1880, 1840, 1800],
+      reach: [25.8, 24.0, 22.2, 20.6, 19.0, 17.7, 16.4, 15.1, 13.8, 12.5, 11.2, 9.9, 8.6, 7.3, 6.0, 5.2, 4.4, 3.6, 2.8, 2.0]
+    },
+    women34: {
+      lung: [3450, 3400, 3350, 3200, 3050, 2950, 2850, 2750, 2650, 2550, 2450, 2350, 2250, 2150, 2050, 2010, 1970, 1930, 1890, 1850],
+      reach: [26.3, 24.4, 22.4, 21.0, 19.5, 18.2, 16.9, 15.6, 14.3, 13.0, 11.7, 10.4, 9.1, 7.8, 6.5, 5.7, 4.9, 4.1, 3.3, 2.5]
+    }
+  };
+
+  // Compute in hundredths of a point to keep pass and threshold checks exact.
+  const base = 4100;
+  const pass = 6000;
+  const weights = { lung: 15, reach: 10 };
+  const byId = (id) => document.getElementById(id);
+  const inputs = { lung: byId('lung'), reach: byId('reach') };
+  const group = byId('group');
+  const choices = [...document.querySelectorAll('[data-reach]')];
+  const points = (hundredths) => (hundredths / 100).toFixed(2);
+
+  function scoreFor(value, thresholds) {
+    return scores[thresholds.findIndex((threshold) => value >= threshold)] ?? 0;
+  }
+
+  function targetFor(knownScore, knownWeight, otherWeight, thresholds, unit) {
+    const subtotal = base + knownScore * knownWeight;
+    const maxTotal = subtotal + 100 * otherWeight;
+    if (maxTotal < pass) return '另一项满分也只有 ' + points(maxTotal) + ' 分';
+
+    const index = scores.findLastIndex((score) => subtotal + score * otherWeight >= pass);
+    const minimum = unit === 'cm' ? thresholds[index].toFixed(1) : thresholds[index];
+    return '至少 ' + minimum + ' ' + unit + '（单项 ' + scores[index] + ' 分）';
+  }
+
+  function render() {
+    const thresholds = groups[group.value];
+    const single = {};
+    for (const key of Object.keys(inputs)) {
+      const input = inputs[key];
+      const empty = input.value === '' && !input.validity.badInput;
+      const valid = Number.isFinite(input.valueAsNumber) && input.validity.valid;
+      input.setAttribute('aria-invalid', String(!empty && !valid));
+      single[key] = valid ? scoreFor(input.valueAsNumber, thresholds[key]) : null;
+      byId(key + '-points').textContent = valid
+        ? '单项 ' + single[key] + ' 分 · 加权 ' + points(single[key] * weights[key]) + ' 分'
+        : (empty ? '请输入实测值' : '请输入有效成绩');
+    }
+
+    const lung = single.lung;
+    const reach = single.reach;
+    byId('reach-target').textContent = lung === null
+      ? '输入肺活量后显示'
+      : targetFor(lung, weights.lung, weights.reach, thresholds.reach, 'cm');
+    byId('lung-target').textContent = reach === null
+      ? '输入坐位体前屈后显示'
+      : targetFor(reach, weights.reach, weights.lung, thresholds.lung, 'mL');
+
+    if (lung === null || reach === null) {
+      byId('total').textContent = '—';
+      byId('status').textContent = '填入两项查看总分';
+      byId('formula').textContent = '总分 = 41 + 肺活量得分 × 15% + 坐位体前屈得分 × 10%';
+    } else {
+      const lungPoints = lung * weights.lung;
+      const reachPoints = reach * weights.reach;
+      const total = base + lungPoints + reachPoints;
+      byId('total').textContent = points(total);
+      byId('status').textContent = total >= pass ? '已达到 60 分及格线' : '距及格还差 ' + points(pass - total) + ' 分';
+      byId('formula').textContent = '固定 41 分 + 肺活量 ' + points(lungPoints) + ' 分 + 坐位体前屈 ' + points(reachPoints) + ' 分';
+    }
+
+    for (const choice of choices) {
+      choice.setAttribute('aria-pressed', String(inputs.reach.valueAsNumber === Number(choice.dataset.reach)));
+    }
+  }
+
+  group.addEventListener('change', render);
+  for (const input of Object.values(inputs)) input.addEventListener('input', render);
+  for (const choice of choices) {
+    choice.addEventListener('click', () => {
+      inputs.reach.value = choice.dataset.reach;
+      render();
+    });
+  }
+  render();
+</script>
+</body>
+</html>
