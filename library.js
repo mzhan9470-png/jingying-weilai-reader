@@ -2,7 +2,7 @@ const app=document.querySelector('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
 const base=new URL('./',location.href),decoder=new TextDecoder('utf-8',{fatal:true});
-let config=null,key=null,readerLabel='',readerId='',books=[],cleanup=()=>{},navigation=0;
+let config=null,key=null,readerLabel='',readerId='',books=[],cleanup=()=>{},navigation=0,preview=false;
 let prefs={font:20,dark:false},progress={};
 try{prefs={...prefs,...JSON.parse(localStorage.getItem('reading-preferences')||'{}')};}catch{}
 prefs.font=Math.round(Math.max(16,Math.min(32,Number(prefs.font)||20)));
@@ -43,10 +43,10 @@ function gate(message=''){
     }catch(e){$('#message').textContent=e.message;button.disabled=false;}
   };
 }
-function logout(){cleanup();cleanup=()=>{};key=null;readerId='';progress={};books=[];chapters.clear();metadata.clear();searchIndexes.clear();for(const value of assets.values())value.then(URL.revokeObjectURL).catch(()=>{});assets.clear();history.replaceState(null,'',base.pathname);gate();}
+function logout(){preview=false;cleanup();cleanup=()=>{};key=null;readerId='';progress={};books=[];chapters.clear();metadata.clear();searchIndexes.clear();for(const value of assets.values())value.then(URL.revokeObjectURL).catch(()=>{});assets.clear();history.replaceState(null,'',base.pathname);gate();}
 async function shelf(token){
   document.body.className='';
-  app.innerHTML=`<header class="topbar"><span class="brand">一隅书房</span><nav><span class="muted">${esc(readerLabel)}</span><button id="export-progress">导出进度</button><button id="import-progress">导入进度</button><input id="progress-file" type="file" accept="application/json,.json" class="hidden"><button id="lock">锁定书房</button></nav></header><main class="container"><section class="hero"><div><div class="eyebrow">你的阅读时光</div><h1>在这里，翻开下一页。</h1><p>书架里有 ${books.length} 本书。留一点时间，给阅读。</p></div><input class="search-books" id="book-search" aria-label="搜索书名或作者" placeholder="搜索书名或作者"></section><div class="tabs"><button class="selected" data-series="all">全部书目</button><button data-series="normal">其他图书</button><button data-series="douluo">斗罗大陆系列</button></div><section class="book-grid" id="book-grid"></section><p class="shelf-footer">各邀请码的进度分别保存在本机浏览器，不自动同步到其他设备。更换设备时，可导出后用同一个邀请码导入进度。清除浏览器数据会删除本机进度。<br>刷新或重新打开网页时，需再次输入邀请码。《史记》暂未收入书库。</p></main>`;
+  app.innerHTML=`<header class="topbar"><span class="brand">一隅书房</span><nav><span class="muted">${esc(readerLabel)}</span><button id="export-progress">导出进度</button><button id="import-progress">导入进度</button><input id="progress-file" type="file" accept="application/json,.json" class="hidden"><button id="lock">锁定书房</button></nav></header><main class="container"><section class="hero"><div><div class="eyebrow">你的阅读时光</div><h1>在这里，翻开下一页。</h1><p>书架里有 ${books.length} 本书。留一点时间，给阅读。</p></div><input class="search-books" id="book-search" aria-label="搜索书名或作者" placeholder="搜索书名或作者"></section><div class="tabs"><button class="selected" data-series="all">全部书目</button></div><section class="book-grid" id="book-grid"></section><p class="shelf-footer">各邀请码的进度分别保存在本机浏览器，不自动同步到其他设备。更换设备时，可导出后用同一个邀请码导入进度。清除浏览器数据会删除本机进度。<br>刷新或重新打开网页时，需再次输入邀请码。公开框架版不包含任何实际书籍。</p></main>`;
   $('#lock').onclick=logout;
   $('#export-progress').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({format:1,reader:readerId,progress},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='书房阅读进度.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   $('#import-progress').onclick=()=>$('#progress-file').click();
@@ -56,7 +56,7 @@ async function shelf(token){
   let series='all',drawNumber=0;
   async function draw(){
     const drawToken=++drawNumber,q=$('#book-search').value.trim().toLowerCase(),list=books.filter(b=>(series==='all'||(series==='douluo'?!!b.series:!b.series))&&`${b.title} ${b.author}`.toLowerCase().includes(q));
-    $('#book-grid').innerHTML=list.map(b=>`<article class="book-card"><div class="cover">${b.cover?`<img data-cover="${b.id}" alt="${esc(b.title)}封面">`:`<span class="text-cover">${esc(b.title)}</span>`}</div><div class="book-info"><span class="tag">${esc(b.series||'阅读藏书')}</span><h2>${esc(b.title)}</h2><p>${esc(b.author||'原书作者')}<br>${b.chapterCount} 个原文件章节 · ${b.images} 张图片</p><p>${progress[b.id]?'第 '+(progress[b.id].chapter+1)+' 节 · 约 '+((progress[b.id].percent??((progress[b.id].chapter+progress[b.id].scroll)/b.chapterCount))*100).toFixed(1)+'%':'还未开始'}</p><button class="primary" data-book="${b.id}">${progress[b.id]?'继续阅读':'开始阅读'}</button></div></article>`).join('')||'<p class="empty">没有找到对应书目。</p>';
+    $('#book-grid').innerHTML=list.map(b=>`<article class="book-card"><div class="cover">${b.cover?`<img data-cover="${b.id}" alt="${esc(b.title)}封面">`:`<span class="text-cover">${esc(b.title)}</span>`}</div><div class="book-info"><span class="tag">${esc(b.series||'阅读藏书')}</span><h2>${esc(b.title)}</h2><p>${esc(b.author||'原书作者')}<br>${b.chapterCount} 个原文件章节 · ${b.images} 张图片</p><p>${progress[b.id]?'第 '+(progress[b.id].chapter+1)+' 节 · 约 '+((progress[b.id].percent??((progress[b.id].chapter+progress[b.id].scroll)/b.chapterCount))*100).toFixed(1)+'%':'还未开始'}</p><button class="primary" data-book="${b.id}">${progress[b.id]?'继续阅读':'开始阅读'}</button></div></article>`).join('')||'<p class="empty">'+(books.length?'没有找到对应书目。':'书架目前为空。请由部署者自行添加有权使用的资源。')+'</p>';
     await Promise.allSettled(list.map(async b=>{if(!b.cover)return;const src=await asset(b.id,b.cover);if(token!==navigation||drawToken!==drawNumber)return;const image=document.querySelector(`[data-cover="${b.id}"]`);if(image)image.src=src;}));
   }
   $('#book-search').oninput=draw;
@@ -122,9 +122,13 @@ async function readBook(id,requested,fragment,token){
 }
 async function route(){
   const token=++navigation;cleanup();cleanup=()=>{};
-  if(!key){gate();return;}
+  if(!key&&!preview){gate();return;}
   try{const params=new URLSearchParams(location.hash.slice(1));if(params.has('book'))await readBook(params.get('book'),params.get('chapter'),params.get('anchor')||'',token);else await shelf(token);}
   catch(e){if(token===navigation){toast(e.message);await shelf(token);}}
 }
 window.addEventListener('popstate',route);
-await route();
+try{config=JSON.parse(decoder.decode(await bytes('config.json')));}catch{}
+if(config?.mode==='framework'){
+  preview=true;readerLabel='框架预览';readerId='framework-preview';loadProgress();history.replaceState(null,'',base.pathname);await shelf(++navigation);
+  $('#lock').textContent='返回入口';$('#lock').onclick=()=>{preview=false;history.replaceState(null,'',base.pathname);gate('公开框架未配置邀请码或书籍。');const form=$('#unlock');form.hidden=true;const p=document.createElement('button');p.className='primary';p.textContent='预览空书架';p.onclick=()=>location.reload();form.after(p);};
+}else await route();
