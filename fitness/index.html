@@ -93,7 +93,7 @@
       <strong class="score"><span id="total">—</span><small>分</small></strong>
     </div>
     <p class="status" id="status">及格线 60 分</p>
-    <p class="formula" id="formula">总分 = 41 + 肺活量得分 × 15% + 坐位体前屈得分 × 10%</p>
+    <p class="formula" id="formula">总分 = 其他五项加权得分 + 肺活量得分 × 15% + 坐位体前屈得分 × 10%</p>
   </section>
 
   <div class="panel group">
@@ -106,11 +106,17 @@
     </select>
   </div>
 
+  <section class="panel field">
+    <label for="subtotal">其他五项加权得分合计（0–75 分）</label>
+    <div class="input-wrap"><input id="subtotal" type="number" min="0" max="75" step="0.01" inputmode="decimal" aria-describedby="subtotal-note"></div>
+    <p class="note" id="subtotal-note">只在本页试算，不上传。填写加权后的合计，不含附加分。</p>
+  </section>
+
   <div class="grid">
     <section class="panel field">
       <label for="lung">肺活量 <span class="weight">权重 15%</span></label>
       <div class="input-wrap">
-        <input id="lung" type="number" min="0" step="any" inputmode="numeric" value="3747" aria-describedby="lung-points">
+        <input id="lung" type="number" min="0" step="any" inputmode="numeric" aria-describedby="lung-points">
         <span class="unit" aria-hidden="true">mL</span>
       </div>
       <p class="points" id="lung-points"></p>
@@ -118,21 +124,16 @@
     <section class="panel field">
       <label for="reach">坐位体前屈 <span class="weight">权重 10%</span></label>
       <div class="input-wrap">
-        <input id="reach" type="number" step="any" inputmode="decimal" value="12.9" aria-describedby="reach-points">
+        <input id="reach" type="number" step="any" inputmode="decimal" aria-describedby="reach-points">
         <span class="unit" aria-hidden="true">cm</span>
       </div>
       <p class="points" id="reach-points"></p>
-      <div class="actions" aria-label="坐位体前屈快速比较">
-        <span class="choices-label">快速试算</span>
-        <button type="button" data-reach="12.9" aria-pressed="true">12.9 cm</button>
-        <button type="button" data-reach="6.3" aria-pressed="false">6.3 cm</button>
-      </div>
     </section>
   </div>
 
   <section class="panel" aria-labelledby="target-title">
     <h2 id="target-title">达到 60 分，另一项至少要多少？</h2>
-    <p class="note target-hint">任填一项即可反查，已填的另一项也可以留空。</p>
+    <p class="note target-hint">填入其他五项加权得分，再填肺活量或坐位体前屈任一项即可反查。</p>
     <dl class="grid targets" aria-live="polite" aria-atomic="true">
       <div><dt>固定肺活量，反查坐位体前屈</dt><dd id="reach-target">—</dd></div>
       <div><dt>固定坐位体前屈，反查肺活量</dt><dd id="lung-target">—</dd></div>
@@ -141,7 +142,7 @@
 
   <footer>
     <p id="group-note">默认演示组为男生大一 / 大二，请按你的实际组别切换。</p>
-    <p>两项均按达到的最高档计分。低于表中最低档时按 0 分估算，其他项目的加权分固定为 41。</p>
+    <p>两项均按达到的最高档计分。低于表中最低档时按 0 分估算。</p>
     <p>评分依据 <a href="https://www2.scut.edu.cn/_upload/article/files/ec/fe/446734564a3fb1ea3bc6edb4aae5/d39f68c5-788b-4fc9-b504-8c57412abb99.pdf">《国家学生体质健康标准（2014 年修订）》大学组评分表</a></p>
   </footer>
   <noscript>请开启 JavaScript 以计算分数。</noscript>
@@ -169,21 +170,21 @@
   };
 
   // Compute in hundredths of a point to keep pass and threshold checks exact.
-  const base = 4100;
   const pass = 6000;
   const weights = { lung: 15, reach: 10 };
   const byId = (id) => document.getElementById(id);
   const inputs = { lung: byId('lung'), reach: byId('reach') };
   const group = byId('group');
-  const choices = [...document.querySelectorAll('[data-reach]')];
+  const subtotalInput = byId('subtotal');
   const points = (hundredths) => (hundredths / 100).toFixed(2);
 
   function scoreFor(value, thresholds) {
     return scores[thresholds.findIndex((threshold) => value >= threshold)] ?? 0;
   }
 
-  function targetFor(knownScore, knownWeight, otherWeight, thresholds, unit) {
+  function targetFor(base, knownScore, knownWeight, otherWeight, thresholds, unit) {
     const subtotal = base + knownScore * knownWeight;
+    if (subtotal >= pass) return '无需提高另一项，已达到及格线';
     const maxTotal = subtotal + 100 * otherWeight;
     if (maxTotal < pass) return '另一项满分也只有 ' + points(maxTotal) + ' 分';
 
@@ -194,6 +195,7 @@
 
   function render() {
     const thresholds = groups[group.value];
+    const base = subtotalInput.validity.valid && Number.isFinite(subtotalInput.valueAsNumber) ? Math.round(subtotalInput.valueAsNumber * 100) : null;
     const single = {};
     for (const key of Object.keys(inputs)) {
       const input = inputs[key];
@@ -208,39 +210,31 @@
 
     const lung = single.lung;
     const reach = single.reach;
-    byId('reach-target').textContent = lung === null
+    byId('reach-target').textContent = base === null ? '请先填其他五项加权得分' : lung === null
       ? '输入肺活量后显示'
-      : targetFor(lung, weights.lung, weights.reach, thresholds.reach, 'cm');
-    byId('lung-target').textContent = reach === null
+      : targetFor(base, lung, weights.lung, weights.reach, thresholds.reach, 'cm');
+    byId('lung-target').textContent = base === null ? '请先填其他五项加权得分' : reach === null
       ? '输入坐位体前屈后显示'
-      : targetFor(reach, weights.reach, weights.lung, thresholds.lung, 'mL');
+      : targetFor(base, reach, weights.reach, weights.lung, thresholds.lung, 'mL');
 
-    if (lung === null || reach === null) {
+    if (base === null || lung === null || reach === null) {
       byId('total').textContent = '—';
-      byId('status').textContent = '填入两项查看总分';
-      byId('formula').textContent = '总分 = 41 + 肺活量得分 × 15% + 坐位体前屈得分 × 10%';
+      byId('status').textContent = '填齐两项成绩及其他五项加权得分后查看总分';
+      byId('formula').textContent = '总分 = 其他五项加权得分 + 肺活量得分 × 15% + 坐位体前屈得分 × 10%';
     } else {
       const lungPoints = lung * weights.lung;
       const reachPoints = reach * weights.reach;
       const total = base + lungPoints + reachPoints;
       byId('total').textContent = points(total);
       byId('status').textContent = total >= pass ? '已达到 60 分及格线' : '距及格还差 ' + points(pass - total) + ' 分';
-      byId('formula').textContent = '固定 41 分 + 肺活量 ' + points(lungPoints) + ' 分 + 坐位体前屈 ' + points(reachPoints) + ' 分';
+      byId('formula').textContent = '其他五项 ' + points(base) + ' 分 + 肺活量 ' + points(lungPoints) + ' 分 + 坐位体前屈 ' + points(reachPoints) + ' 分';
     }
 
-    for (const choice of choices) {
-      choice.setAttribute('aria-pressed', String(inputs.reach.valueAsNumber === Number(choice.dataset.reach)));
-    }
   }
 
   group.addEventListener('change', render);
   for (const input of Object.values(inputs)) input.addEventListener('input', render);
-  for (const choice of choices) {
-    choice.addEventListener('click', () => {
-      inputs.reach.value = choice.dataset.reach;
-      render();
-    });
-  }
+  subtotalInput.addEventListener('input', render);
   render();
 </script>
 </body>
